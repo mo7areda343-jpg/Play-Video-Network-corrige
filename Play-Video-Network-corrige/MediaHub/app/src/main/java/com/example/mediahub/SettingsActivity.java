@@ -28,15 +28,22 @@ public class SettingsActivity extends Activity {
         final long[] values;
         final long def;
         final boolean bool;
+        final String[] labels;      // named choices (index 0 is shown as "Auto")
+
+        Opt(String key, int titleRes, int hintRes, long[] values, long def, String[] labels) {
+            this.type = CHOICE; this.key = key; this.titleRes = titleRes; this.hintRes = hintRes;
+            this.values = values; this.def = def; this.bool = false; this.labels = labels;
+        }
 
         Opt(String key, int titleRes, int hintRes, long[] values, long def, boolean bool) {
+            this.labels = null;
             this.type = CHOICE; this.key = key; this.titleRes = titleRes; this.hintRes = hintRes;
             this.values = values; this.def = def; this.bool = bool;
         }
 
         Opt(int type, String key, int titleRes, int hintRes) {
             this.type = type; this.key = key; this.titleRes = titleRes; this.hintRes = hintRes;
-            this.values = null; this.def = 0L; this.bool = false;
+            this.values = null; this.def = 0L; this.bool = false; this.labels = null;
         }
     }
 
@@ -46,6 +53,8 @@ public class SettingsActivity extends Activity {
             new Opt(SettingsModel.NEXT, R.string.st_next_title, R.string.st_next_hint, SettingsModel.BOOL_VALUES, SettingsModel.NEXT_DEF, true),
             new Opt(SettingsModel.HW, R.string.st_hw_title, R.string.st_hw_hint, SettingsModel.BOOL_VALUES, SettingsModel.HW_DEF, true),
             new Opt(SettingsModel.LENIENT, R.string.st_tls_title, R.string.st_tls_hint, SettingsModel.BOOL_VALUES, SettingsModel.LENIENT_DEF, true),
+            new Opt(SettingsModel.VOUT, R.string.st_vout_title, R.string.st_vout_hint, SettingsModel.MODE3, 0L, new String[]{"", "Android display", "OpenGL ES2"}),
+            new Opt(SettingsModel.AOUT, R.string.st_aout_title, R.string.st_aout_hint, SettingsModel.MODE3, 0L, new String[]{"", "AudioTrack", "OpenSL ES"}),
             new Opt(SettingsModel.CACHE, R.string.st_cache_title, R.string.st_cache_hint, SettingsModel.CACHE_VALUES, SettingsModel.CACHE_DEF, false),
             new Opt(SettingsModel.UPDATE_AUTO, R.string.st_upd_auto_title, R.string.st_upd_auto_hint, SettingsModel.BOOL_VALUES, SettingsModel.UPDATE_AUTO_DEF, true),
             new Opt(TEXT, SettingsModel.UPDATE_REPO, R.string.st_repo_title, R.string.st_repo_hint),
@@ -93,6 +102,10 @@ public class SettingsActivity extends Activity {
     }
 
     private String label(Opt o, long v) {
+        if (o.labels != null) {
+            int i = SettingsModel.indexOf(o.values, v, o.def);
+            return i == 0 || i >= o.labels.length ? getString(R.string.auto) : o.labels[i];
+        }
         if (o.bool) return getString(v == 1L ? R.string.on : R.string.off);
         if (v == 0L) return getString(R.string.never);
         double s = v / 1000.0;

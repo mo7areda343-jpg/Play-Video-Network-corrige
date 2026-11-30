@@ -29,6 +29,19 @@
             android:maxLines="1"
             android:ellipsize="end" />
 
+        <!-- Playback status: what the player is doing right now -->
+        <TextView
+            android:id="@+id/status"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top|right"
+            android:layout_marginTop="44dp"
+            android:background="#99000000"
+            android:paddingLeft="8dp"
+            android:paddingRight="8dp"
+            android:textColor="#FF8800"
+            android:textSize="12sp" />
+
         <!-- Bottom Container: Full-width YouTube-style SeekBar on top + Single Row of Tools underneath -->
         <LinearLayout
             android:id="@+id/bottom_container"

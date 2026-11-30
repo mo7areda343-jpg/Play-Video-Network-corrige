@@ -10,6 +10,8 @@ final class SettingsModel {
     static final String LENIENT = "lenient_tls";  // 1 / 0 (default 0)
     static final String UPDATE_AUTO = "update_auto";   // 1 / 0 (default 1)
     static final String UPDATE_REPO = "update_repo";   // "owner/name" on GitHub
+    static final String VOUT = "vout_mode";       // 0 auto, 1 android_display, 2 gles2
+    static final String AOUT = "aout_mode";       // 0 auto, 1 audiotrack, 2 opensles
     static final String LAST_CHECK = "update_last_check";
     static final String DEFAULT_REPO = "mo7areda343-jpg/Play-Video-Network";
 
@@ -17,6 +19,7 @@ final class SettingsModel {
     static final long[] SEEK_VALUES = {5000L, 10000L, 15000L, 30000L, 60000L};
     static final long[] CACHE_VALUES = {1000L, 2000L, 3500L, 5000L, 10000L, 20000L};
     static final long[] BOOL_VALUES = {1L, 0L};
+    static final long[] MODE3 = {0L, 1L, 2L};
 
     static final long HIDE_DEF = 5000L, SEEK_DEF = 5000L, CACHE_DEF = 3500L, HW_DEF = 1L, NEXT_DEF = 1L, LENIENT_DEF = 0L, UPDATE_AUTO_DEF = 1L;
 

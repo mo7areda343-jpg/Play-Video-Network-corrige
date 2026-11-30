@@ -7,6 +7,7 @@ import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
+import android.os.AsyncTask;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
@@ -65,17 +66,30 @@ public class MainActivity extends Activity {
     private File current;               // null = list of storage roots
     private ArrayAdapter<File> adapter;
     private TextView pathView;
+    private ListView listView;
+    private int loadToken = 0;
 
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         setContentView(R.layout.activity_main);
+        CrashLog.showPrevious(this);
         pathView = (TextView) findViewById(R.id.path);
-        ListView list = (ListView) findViewById(R.id.list);
+        final ListView list = (ListView) findViewById(R.id.list);
+        listView = list;
 
         adapter = new ArrayAdapter<File>(this, R.layout.item_file, items) {
             @Override
             public View getView(int pos, View convert, ViewGroup parent) {
+                try {
+                    return rowView(pos, convert, parent);
+                } catch (Throwable t) {          // one bad row must never take the whole app down
+                    CrashLog.report(MainActivity.this, t);
+                    return convert != null ? convert : getLayoutInflater().inflate(R.layout.item_file, parent, false);
+                }
+            }
+
+            private View rowView(int pos, View convert, ViewGroup parent) {
                 View v = convert != null ? convert
                         : getLayoutInflater().inflate(R.layout.item_file, parent, false);
                 File f = getItem(pos);
@@ -98,10 +112,9 @@ public class MainActivity extends Activity {
                 if (f.isDirectory()) {
                     icon.setImageResource(android.R.drawable.ic_menu_compass);
                     name.setText(f.getName());
-                    String[] ch = f.list();
-                    meta.setText(ch == null ? "Folder" : ch.length + " items");
-                    return v;
-                }
+                    meta.setText("Folder");
+                return v;
+            }
                 String e = ext(f);
                 int ic = VIDEO.contains(e) || LISTS.contains(e) ? android.R.drawable.ic_media_play
                         : AUDIO.contains(e) ? android.R.drawable.ic_lock_silent_mode_off
@@ -118,10 +131,15 @@ public class MainActivity extends Activity {
         list.setOnItemClickListener(new AdapterView.OnItemClickListener() {
             @Override
             public void onItemClick(AdapterView<?> parent, View view, int pos, long id) {
-                File f = items.get(pos);
-                if (current == null) { open(f); return; }
-                if (f.getName().equals("..")) { up(); return; }
-                if (f.isDirectory()) open(f); else launch(f);
+                try {
+                    File f = items.get(pos);
+                    if (current == null) { open(f); return; }
+                    if (f.getName().equals("..")) { up(); return; }
+                    if (f.isDirectory()) open(f); else launch(f);
+                } catch (Throwable t) {
+                    CrashLog.report(MainActivity.this, t);
+                    Toast.makeText(MainActivity.this, String.valueOf(t), Toast.LENGTH_LONG).show();
+                }
             }
         });
 
@@ -203,12 +221,17 @@ public class MainActivity extends Activity {
         }
         File emu0 = new File("/storage/emulated/0");
         addIfReadable(found, emu0);
+        for (String p : VolumeScanner.fromStorageManager(this)) addIfReadable(found, new File(p));
+        for (String p : VolumeScanner.fromProcMounts()) addIfReadable(found, new File(p));
         return withNestedUsbVolumes(found);
     }
 
     /** Amlogic/Rockchip boxes mount sticks at /mnt/usb/sda1: show sda1 itself instead of its parent "usb". */
     private static List<File> withNestedUsbVolumes(Map<String, File> found) {
-        List<File> out = new ArrayList<File>();
+        final List<File> out = new ArrayList<File>() {
+            private final java.util.Set<String> seen = new java.util.HashSet<String>();
+            @Override public boolean add(File f) { return seen.add(f.getPath()) && super.add(f); }
+        };
         for (File r : found.values()) {
             String n = r.getName().toLowerCase(Locale.US);
             boolean usbParent = n.equals("usb") || n.equals("usb_storage") || n.equals("udisk") || n.equals("usbotg");
@@ -258,6 +281,7 @@ public class MainActivity extends Activity {
     }
 
     private void showRoots() {
+        loadToken++;
         current = null;
         pathView.setText("Storage (" + roots.size() + " volumes)");
         items.clear();
@@ -265,32 +289,61 @@ public class MainActivity extends Activity {
         adapter.notifyDataSetChanged();
     }
 
-    private void open(File dir) {
-        File[] list = dir.listFiles();
-        if (list == null) {
-            Toast.makeText(this, "Cannot read " + dir.getName(), Toast.LENGTH_SHORT).show();
-            return;
-        }
-        current = dir;
-        pathView.setText(dir.getAbsolutePath());
-        List<File> dirs = new ArrayList<File>(), files = new ArrayList<File>();
-        for (File f : list) {
-            if (f.isHidden() || f.getName().startsWith(".")) continue;
-            if (f.isDirectory()) dirs.add(f); else files.add(f);
-        }
-        Comparator<File> byName = new Comparator<File>() {
-            @Override public int compare(File a, File b) {
-                return a.getName().compareToIgnoreCase(b.getName());
-            }
-        };
-        Collections.sort(dirs, byName);
-        Collections.sort(files, byName);
+    private static final class Listing {
+        final List<File> dirs = new ArrayList<File>();
+        final List<File> files = new ArrayList<File>();
+    }
 
-        items.clear();
-        items.add(new File(dir, ".."));
-        items.addAll(dirs);
-        items.addAll(files);
-        adapter.notifyDataSetChanged();
+    /** Lists the folder on a background thread: a USB stick can take seconds, which froze the screen. */
+    private void open(final File dir) {
+        final int token = ++loadToken;
+        pathView.setText(dir.getAbsolutePath() + "  ...");
+        new AsyncTask<Void, Void, Listing>() {
+            private String error;
+
+            @Override
+            protected Listing doInBackground(Void... v) {
+                try {
+                    File[] list = dir.listFiles();
+                    if (list == null) { error = "no access"; return null; }
+                    Listing r = new Listing();
+                    for (File f : list) {
+                        if (f.getName().startsWith(".")) continue;
+                        if (f.isDirectory()) r.dirs.add(f); else r.files.add(f);
+                    }
+                    Comparator<File> byName = new Comparator<File>() {
+                        @Override public int compare(File x, File y) {
+                            return x.getName().compareToIgnoreCase(y.getName());
+                        }
+                    };
+                    Collections.sort(r.dirs, byName);
+                    Collections.sort(r.files, byName);
+                    return r;
+                } catch (Throwable t) {
+                    error = String.valueOf(t);
+                    CrashLog.report(MainActivity.this, t);
+                    return null;
+                }
+            }
+
+            @Override
+            protected void onPostExecute(Listing r) {
+                if (token != loadToken || isFinishing()) return;     // the user already went elsewhere
+                if (r == null) {
+                    Toast.makeText(MainActivity.this, getString(R.string.folder_error, String.valueOf(error)), Toast.LENGTH_LONG).show();
+                    pathView.setText(current == null ? "Storage" : current.getAbsolutePath());
+                    return;
+                }
+                current = dir;
+                pathView.setText(dir.getAbsolutePath());
+                items.clear();
+                items.add(new File(dir, ".."));
+                items.addAll(r.dirs);
+                items.addAll(r.files);
+                adapter.notifyDataSetChanged();
+                listView.setSelection(0);
+            }
+        }.execute();
     }
 
     private void up() {

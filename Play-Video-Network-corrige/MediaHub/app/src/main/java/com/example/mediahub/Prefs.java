@@ -36,4 +36,13 @@ final class Prefs {
         String r = sp(c).getString(SettingsModel.UPDATE_REPO, def);
         return SettingsModel.isValidRepo(r) ? r : def;
     }
+    static int voutMode(Context c) {
+        return (int) SettingsModel.sanitize(SettingsModel.MODE3, sp(c).getLong(SettingsModel.VOUT, 0L), 0L);
+    }
+    static int aoutMode(Context c) {
+        return (int) SettingsModel.sanitize(SettingsModel.MODE3, sp(c).getLong(SettingsModel.AOUT, 0L), 0L);
+    }
+    static void setHwDecoding(Context c, boolean on) {
+        sp(c).edit().putLong(SettingsModel.HW, on ? 1L : 0L).apply();
+    }
 }

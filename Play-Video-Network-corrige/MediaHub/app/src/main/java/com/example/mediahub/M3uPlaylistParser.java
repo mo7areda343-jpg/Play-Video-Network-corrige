@@ -33,6 +33,8 @@ import javax.net.ssl.SSLSocketFactory;
 public class M3uPlaylistParser {
 
     public static final int MAX_ENTRIES = 5000;
+    /** A playlist is text: never read more than this (a direct video link must not be downloaded as a "playlist"). */
+    private static final long MAX_BYTES = 8L * 1024 * 1024;
 
     public static class ChannelItem {
         public final String title;
@@ -69,7 +71,11 @@ public class M3uPlaylistParser {
             return loadFromUrl(src, 0);
         }
         if (src.startsWith("file://")) {
-            src = src.substring("file://".length());
+            try {
+                src = new File(new java.net.URI(src)).getAbsolutePath();      // decodes %20 and friends
+            } catch (Exception e) {
+                src = src.substring("file://".length());
+            }
         }
         return loadFromFile(new File(src));
     }
@@ -104,8 +110,9 @@ public class M3uPlaylistParser {
             if (code < 200 || code >= 300) {
                 throw new IOException("HTTP " + code);
             }
-            in = conn.getInputStream();
-            return parseStream(in, urlStr, urlStr);
+            in = new LimitedInputStream(conn.getInputStream(), MAX_BYTES);
+            String finalUrl = conn.getURL() != null ? conn.getURL().toString() : urlStr;
+            return parseStream(in, finalUrl, finalUrl);
         } finally {
             if (in != null) {
                 try { in.close(); } catch (IOException ignored) {}
@@ -122,7 +129,7 @@ public class M3uPlaylistParser {
         }
         InputStream in = null;
         try {
-            in = new FileInputStream(file);
+            in = new LimitedInputStream(new FileInputStream(file), MAX_BYTES);
             String baseDir = file.getParentFile() != null ? file.getParentFile().getAbsolutePath() : null;
             return parseStream(in, baseDir, file.getAbsolutePath());
         } finally {
@@ -162,6 +169,10 @@ public class M3uPlaylistParser {
                 sawFirstLine = true;
                 if (trimmed.startsWith("<")) {
                     throw new IOException("Not a playlist (HTML page)");   // caller falls back to direct play
+                }
+                for (int i = 0; i < trimmed.length() && i < 200; i++) {
+                    char ch = trimmed.charAt(i);
+                    if (ch < 32 && ch != '\t') throw new IOException("Not a playlist (binary data)");
                 }
                 if (trimmed.equalsIgnoreCase("[playlist]")) {
                     return parsePls(reader, baseSource);
@@ -364,6 +375,24 @@ public class M3uPlaylistParser {
                 ((SSLSocket) s).setEnabledProtocols(new String[]{"TLSv1.1", "TLSv1.2"});
             }
             return s;
+        }
+    }
+
+    /** Throws instead of reading without end. */
+    private static final class LimitedInputStream extends java.io.FilterInputStream {
+        private long left;
+        LimitedInputStream(InputStream in, long max) { super(in); left = max; }
+        @Override public int read() throws IOException {
+            if (left <= 0) throw new IOException("Not a playlist (too large)");
+            int b = super.read();
+            if (b >= 0) left--;
+            return b;
+        }
+        @Override public int read(byte[] buf, int off, int len) throws IOException {
+            if (left <= 0) throw new IOException("Not a playlist (too large)");
+            int n = super.read(buf, off, (int) Math.min(len, left));
+            if (n > 0) left -= n;
+            return n;
         }
     }
 }

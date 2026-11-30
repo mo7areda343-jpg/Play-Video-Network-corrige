@@ -27,7 +27,7 @@
     <TextView android:id="@+id/path" android:layout_width="match_parent"
         android:layout_height="wrap_content" android:padding="12dp"
         android:textColor="@color/accent" android:textSize="14sp"
-        android:maxLines="1" android:ellipsize="start" />
+        android:maxLines="1" android:ellipsize="middle" />
 
     <ListView android:id="@+id/list" android:layout_width="match_parent"
         android:layout_height="0dp" android:layout_weight="1"

@@ -17,6 +17,8 @@ public class SettingsModelTest {
         eq("bool garbage -> default on", SettingsModel.sanitize(SettingsModel.BOOL_VALUES, 7, 1), 1);
         eq("indexOf default of unknown", SettingsModel.indexOf(SettingsModel.SEEK_VALUES, 3, 5000), 0);
         eq("indexOf exact", SettingsModel.indexOf(SettingsModel.SEEK_VALUES, 30000, 5000), 3);
+        eq("video output mode: garbage -> auto(0)", SettingsModel.sanitize(SettingsModel.MODE3, 9, 0), 0);
+        eq("video output mode: 2 kept", SettingsModel.sanitize(SettingsModel.MODE3, 2, 0), 2);
         eq("hide max step in ms fits int", SettingsModel.CACHE_VALUES[SettingsModel.CACHE_VALUES.length-1] <= Integer.MAX_VALUE, true);
         System.out.println(fail == 0 ? "ALL SETTINGS TESTS PASSED" : fail + " FAILED");
     }

@@ -62,4 +62,14 @@
     <string name="unknown_title">نوع ملف غير معروف</string>
     <string name="unknown_play">تشغيل بمشغّل MediaHub</string>
     <string name="unknown_other">فتح بتطبيق آخر</string>
+    <string name="crash_title">توقّف التطبيق في المرة السابقة (التقط صورة لهذه الشاشة وأرسلها)</string>
+    <string name="loading_folder">جارٍ قراءة المجلد…</string>
+    <string name="folder_error">تعذّر قراءة المجلد: %1$s</string>
+    <string name="player_unavailable">تعذّر تشغيل محرك الفيديو على هذا الجهاز. جرّب فتح الملف بتطبيق آخر</string>
+    <string name="auto">تلقائي</string>
+    <string name="st_vout_title">مخرج الفيديو</string>
+    <string name="st_vout_hint">إن ظهرت شاشة سوداء مع صوت، جرّب خياراً آخر. يُطبَّق عند فتح المشغّل</string>
+    <string name="st_aout_title">مخرج الصوت</string>
+    <string name="st_aout_hint">إن لم يُسمع صوت، جرّب خياراً آخر. يُطبَّق عند فتح المشغّل</string>
+    <string name="hw_switched">لم تظهر الصورة مع فك الترميز بالعتاد، فتم التبديل تلقائياً إلى البرمجيات. يمكنك تغيير ذلك من الإعدادات</string>
 </resources>

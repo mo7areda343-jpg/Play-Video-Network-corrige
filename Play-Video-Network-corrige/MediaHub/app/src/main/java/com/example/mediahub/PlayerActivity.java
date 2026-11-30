@@ -47,7 +47,7 @@ public class PlayerActivity extends Activity {
     private MediaPlayer player;
     private VLCVideoLayout layout;
     private View overlay;
-    private TextView titleView, tNow, tTot;
+    private TextView titleView, tNow, tTot, statusView;
     private SeekBar seek;
     private ImageButton btnPlay;
     private Button btnJump, btnSpeed, btnNextTime, btnInfo, btnChannels;
@@ -62,6 +62,9 @@ public class PlayerActivity extends Activity {
     private String currentPlayingTitle;
     private boolean triedSoftwareFallback = false;
     private boolean usingHw = true;
+    private String stateText = "";
+    private int voutCount = 0;
+    private long pendingSeekMs = 0;
 
     private final float[] speeds = new float[]{0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 2.0f};
     private int speedIndex = 2; // 1.0x default
@@ -107,6 +110,44 @@ public class PlayerActivity extends Activity {
         return String.format(Locale.US, "%02d:%02d:%02d", s / 3600, (s / 60) % 60, s % 60);
     }
 
+    private void openWithOtherApp(Uri uri) {
+        Toast.makeText(this, R.string.player_unavailable, Toast.LENGTH_LONG).show();
+        try {
+            Intent i = new Intent(Intent.ACTION_VIEW);
+            i.setDataAndType(uri, "video/*");
+            startActivity(Intent.createChooser(i, null));
+        } catch (Throwable ignored) {
+        }
+        finish();
+    }
+
+    private void updateStatus() {
+        if (statusView != null) statusView.setText(stateText + "  |  " + (usingHw ? "HW" : "SW") + "  |  vout=" + voutCount);
+    }
+
+    /** Sound but no picture after 4 s with hardware decoding: switch to software once, and remember it. */
+    private final Runnable voutCheck = new Runnable() {
+        @Override public void run() {
+            if (destroyed || player == null || currentPlayingUri == null) return;
+            if (usingHw && !triedSoftwareFallback && voutCount == 0 && player.isPlaying() && looksLikeVideo(currentPlayingUri)) {
+                triedSoftwareFallback = true;
+                pendingSeekMs = player.getTime();
+                Prefs.setHwDecoding(PlayerActivity.this, false);
+                Toast.makeText(PlayerActivity.this, R.string.hw_switched, Toast.LENGTH_LONG).show();
+                playSingleUriInternal(currentPlayingUri, currentPlayingTitle, false);
+            }
+        }
+    };
+
+    private static boolean looksLikeVideo(Uri u) {
+        String p = u.getLastPathSegment();
+        if (p == null) return true;
+        int dot = p.lastIndexOf('.');
+        if (dot < 0) return true;                                  // stream without extension: assume video
+        String e = p.substring(dot + 1).toLowerCase(Locale.US);
+        return MainActivity.VIDEO.contains(e) || !MainActivity.AUDIO.contains(e);
+    }
+
     static String speedLabel(float r) {
         return String.format(Locale.US, "%.2fx", r);
     }
@@ -119,6 +160,7 @@ public class PlayerActivity extends Activity {
         layout = (VLCVideoLayout) findViewById(R.id.video_layout);
         overlay = findViewById(R.id.overlay);
         titleView = (TextView) findViewById(R.id.title);
+        statusView = (TextView) findViewById(R.id.status);
         tNow = (TextView) findViewById(R.id.t_now);
         tTot = (TextView) findViewById(R.id.t_tot);
         seek = (SeekBar) findViewById(R.id.seek);
@@ -145,28 +187,71 @@ public class PlayerActivity extends Activity {
         opts.add("--drop-late-frames");
         opts.add("--skip-frames");
         opts.add("--sub-autodetect-file");
+        int vo = Prefs.voutMode(this);
+        if (vo == 1) opts.add("--vout=android_display,none");
+        else if (vo == 2) opts.add("--vout=gles2,none");
+        int ao = Prefs.aoutMode(this);
+        if (ao == 1) opts.add("--aout=android_audiotrack");
+        else if (ao == 2) opts.add("--aout=opensles");
 
-        libVLC = new LibVLC(this, opts);
-        player = new MediaPlayer(libVLC);
+        try {
+            libVLC = new LibVLC(this, opts);
+            player = new MediaPlayer(libVLC);
+        } catch (Throwable t) {
+            // e.g. UnsatisfiedLinkError on a CPU the bundled libVLC does not support: do not crash, hand the file to another app
+            CrashLog.report(this, t);
+            libVLC = null;
+            player = null;
+            openWithOtherApp(uri);
+            return;
+        }
         player.setEventListener(new MediaPlayer.EventListener() {
             @Override
             public void onEvent(MediaPlayer.Event e) {
-                if (e.type == MediaPlayer.Event.EncounteredError) {
-                    if (!triedSoftwareFallback && currentPlayingUri != null) {
-                        triedSoftwareFallback = true;
-                        playSingleUriInternal(currentPlayingUri, currentPlayingTitle, false);
-                    } else {
-                        Toast.makeText(PlayerActivity.this, "Cannot play this media", Toast.LENGTH_SHORT).show();
-                    }
-                } else if (e.type == MediaPlayer.Event.EndReached) {
-                    h.post(new Runnable() {
-                        @Override public void run() {
-                            if (destroyed) return;
-                            if (Prefs.autoNext(PlayerActivity.this) && currentChannelIndex < playlist.size() - 1) playChannel(currentChannelIndex + 1);
-                            else finish();
+                switch (e.type) {
+                    case MediaPlayer.Event.Opening:
+                        stateText = "Opening";
+                        break;
+                    case MediaPlayer.Event.Buffering:
+                        stateText = "Buffering " + (int) e.getBuffering() + "%";
+                        break;
+                    case MediaPlayer.Event.Playing:
+                        stateText = "Playing";
+                        if (pendingSeekMs > 0) { player.setTime(pendingSeekMs); pendingSeekMs = 0; }
+                        h.removeCallbacks(voutCheck);
+                        h.postDelayed(voutCheck, 4000);
+                        break;
+                    case MediaPlayer.Event.Paused:
+                        stateText = "Paused";
+                        break;
+                    case MediaPlayer.Event.Stopped:
+                        stateText = "Stopped";
+                        break;
+                    case MediaPlayer.Event.Vout:
+                        voutCount = e.getVoutCount();
+                        break;
+                    case MediaPlayer.Event.EncounteredError:
+                        stateText = "Error";
+                        if (!triedSoftwareFallback && currentPlayingUri != null) {
+                            triedSoftwareFallback = true;
+                            playSingleUriInternal(currentPlayingUri, currentPlayingTitle, false);
+                        } else {
+                            Toast.makeText(PlayerActivity.this, "Cannot play this media", Toast.LENGTH_SHORT).show();
                         }
-                    });
+                        break;
+                    case MediaPlayer.Event.EndReached:
+                        h.post(new Runnable() {
+                            @Override public void run() {
+                                if (destroyed) return;
+                                if (Prefs.autoNext(PlayerActivity.this) && currentChannelIndex < playlist.size() - 1) playChannel(currentChannelIndex + 1);
+                                else finish();
+                            }
+                        });
+                        break;
+                    default:
+                        return;
                 }
+                updateStatus();
             }
         });
         player.attachViews(layout, null, false, false);
@@ -323,6 +408,9 @@ public class PlayerActivity extends Activity {
         titleView.setText(t);
 
         usingHw = useHwDecoder;
+        voutCount = 0;
+        stateText = "Opening";
+        updateStatus();
         player.stop();
         Media m = new Media(libVLC, uri);
         m.setHWDecoderEnabled(useHwDecoder, false);
