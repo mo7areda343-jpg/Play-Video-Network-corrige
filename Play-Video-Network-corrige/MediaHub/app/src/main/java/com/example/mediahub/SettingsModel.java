@@ -12,6 +12,8 @@ final class SettingsModel {
     static final String UPDATE_REPO = "update_repo";   // "owner/name" on GitHub
     static final String VOUT = "vout_mode";       // 0 auto, 1 android_display, 2 gles2
     static final String AOUT = "aout_mode";       // 0 auto, 1 audiotrack, 2 opensles
+    static final String RESUME = "resume_play";    // 1 / 0 (default 1)
+    static final String SLIDE = "slide_ms";
     static final String LAST_CHECK = "update_last_check";
     static final String DEFAULT_REPO = "mo7areda343-jpg/Play-Video-Network";
 
@@ -20,8 +22,9 @@ final class SettingsModel {
     static final long[] CACHE_VALUES = {1000L, 2000L, 3500L, 5000L, 10000L, 20000L};
     static final long[] BOOL_VALUES = {1L, 0L};
     static final long[] MODE3 = {0L, 1L, 2L};
+    static final long[] SLIDE_VALUES = {3000L, 5000L, 8000L, 15000L};
 
-    static final long HIDE_DEF = 5000L, SEEK_DEF = 5000L, CACHE_DEF = 3500L, HW_DEF = 1L, NEXT_DEF = 1L, LENIENT_DEF = 0L, UPDATE_AUTO_DEF = 1L;
+    static final long HIDE_DEF = 5000L, SEEK_DEF = 5000L, CACHE_DEF = 3500L, HW_DEF = 1L, NEXT_DEF = 1L, LENIENT_DEF = 0L, UPDATE_AUTO_DEF = 1L, RESUME_DEF = 1L, SLIDE_DEF = 5000L;
 
     /** Index of v in values; falls back to the default's index, then 0. */
     static int indexOf(long[] values, long v, long def) {

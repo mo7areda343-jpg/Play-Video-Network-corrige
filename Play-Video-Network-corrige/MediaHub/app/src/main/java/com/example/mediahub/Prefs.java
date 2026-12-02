@@ -45,4 +45,10 @@ final class Prefs {
     static void setHwDecoding(Context c, boolean on) {
         sp(c).edit().putLong(SettingsModel.HW, on ? 1L : 0L).apply();
     }
+    static boolean resumePlay(Context c) {
+        return SettingsModel.sanitize(SettingsModel.BOOL_VALUES, sp(c).getLong(SettingsModel.RESUME, SettingsModel.RESUME_DEF), SettingsModel.RESUME_DEF) == 1L;
+    }
+    static long slideMs(Context c) {
+        return SettingsModel.sanitize(SettingsModel.SLIDE_VALUES, sp(c).getLong(SettingsModel.SLIDE, SettingsModel.SLIDE_DEF), SettingsModel.SLIDE_DEF);
+    }
 }

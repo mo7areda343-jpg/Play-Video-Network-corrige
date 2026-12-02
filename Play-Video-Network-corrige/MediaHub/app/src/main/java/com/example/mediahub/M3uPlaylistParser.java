@@ -39,10 +39,20 @@ public class M3uPlaylistParser {
     public static class ChannelItem {
         public final String title;
         public final String url;
+        public final String group;        // group-title / #EXTGRP, or null
+        public final String userAgent;    // #EXTVLCOPT:http-user-agent=..., or null
+        public final String referrer;     // #EXTVLCOPT:http-referrer=..., or null
 
         public ChannelItem(String title, String url) {
+            this(title, url, null, null, null);
+        }
+
+        public ChannelItem(String title, String url, String group, String userAgent, String referrer) {
             this.title = title;
             this.url = url;
+            this.group = group;
+            this.userAgent = userAgent;
+            this.referrer = referrer;
         }
     }
 
@@ -149,6 +159,7 @@ public class M3uPlaylistParser {
 
         String line;
         String pendingTitle = null;
+        String pendingGroup = null, pendingUa = null, pendingRef = null;
         boolean isMasterHlsVariant = false;
         boolean isHlsMedia = false;
         boolean sawFirstLine = false;
@@ -185,6 +196,22 @@ public class M3uPlaylistParser {
                 if (comma != -1 && comma + 1 < trimmed.length()) {
                     pendingTitle = trimmed.substring(comma + 1).trim();
                 }
+                String g = quotedAttribute(trimmed, "group-title");
+                if (g != null && g.length() > 0) pendingGroup = g;
+            } else if (trimmed.startsWith("#EXTGRP:")) {
+                String g = trimmed.substring("#EXTGRP:".length()).trim();
+                if (g.length() > 0) pendingGroup = g;
+            } else if (trimmed.startsWith("#EXTVLCOPT:")) {
+                String opt = trimmed.substring("#EXTVLCOPT:".length());
+                int eq = opt.indexOf('=');
+                if (eq > 0) {
+                    String k = opt.substring(0, eq).trim().toLowerCase(java.util.Locale.US);
+                    String v = opt.substring(eq + 1).trim();
+                    if (v.length() > 0) {
+                        if (k.equals("http-user-agent")) pendingUa = v;
+                        else if (k.equals("http-referrer") || k.equals("http-referer")) pendingRef = v;
+                    }
+                }
             } else if (trimmed.startsWith("#EXT-X-STREAM-INF")) {
                 isMasterHlsVariant = true;
                 String res = extractAttribute(trimmed, "RESOLUTION=");
@@ -199,9 +226,12 @@ public class M3uPlaylistParser {
                 String title = (pendingTitle != null && !pendingTitle.isEmpty())
                         ? pendingTitle
                         : ("Channel " + index);
-                list.add(new ChannelItem(title, resolved));
+                list.add(new ChannelItem(title, resolved, pendingGroup, pendingUa, pendingRef));
                 index++;
                 pendingTitle = null;
+                pendingUa = null;
+                pendingRef = null;
+                // pendingGroup stays: #EXTGRP applies to the entries that follow it until changed
             }
         }
 
@@ -261,6 +291,15 @@ public class M3uPlaylistParser {
             list.add(new ChannelItem(title, resolveUri(e.getValue(), baseSource)));
         }
         return list;
+    }
+
+    /** value of key="..." (quoted attribute of #EXTINF), or null. */
+    static String quotedAttribute(String line, String key) {
+        int idx = line.indexOf(key + "=\"");
+        if (idx == -1) return null;
+        int start = idx + key.length() + 2;
+        int end = line.indexOf('"', start);
+        return end == -1 ? null : line.substring(start, end).trim();
     }
 
     private static String extractAttribute(String line, String key) {

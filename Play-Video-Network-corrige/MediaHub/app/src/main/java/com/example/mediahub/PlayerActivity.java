@@ -9,6 +9,12 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.text.InputType;
 import android.view.KeyEvent;
+import android.text.Editable;
+import android.text.TextWatcher;
+import android.widget.AdapterView;
+import android.widget.ArrayAdapter;
+import android.widget.ListView;
+import android.view.ViewGroup;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.Button;
@@ -65,6 +71,8 @@ public class PlayerActivity extends Activity {
     private String stateText = "";
     private int voutCount = 0;
     private long pendingSeekMs = 0;
+    private String currentUa = null, currentRef = null;   // from #EXTVLCOPT of the current playlist entry
+    private int saveTick = 0;
 
     private final float[] speeds = new float[]{0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 2.0f};
     private int speedIndex = 2; // 1.0x default
@@ -99,6 +107,7 @@ public class PlayerActivity extends Activity {
                 tNow.setText(fmt(t));
                 tTot.setText(len > 0 ? fmt(len) : "LIVE");
                 btnPlay.setImageResource(player.isPlaying() ? R.drawable.ic_pause : R.drawable.ic_play);
+                if (++saveTick % 20 == 0) saveResume();     // every ~10 s
             }
             h.postDelayed(this, 500);
         }
@@ -119,6 +128,15 @@ public class PlayerActivity extends Activity {
         } catch (Throwable ignored) {
         }
         finish();
+    }
+
+    private void saveResume() {
+        if (player == null || currentPlayingUri == null || !Prefs.resumePlay(this)) return;
+        long len = player.getLength();
+        long pos = player.getTime();
+        String key = currentPlayingUri.toString();
+        if (ResumeLogic.shouldSave(pos, len)) ResumeStore.save(this, key, pos);
+        else if (ResumeLogic.isFinished(pos, len)) ResumeStore.clear(this, key);
     }
 
     private void updateStatus() {
@@ -240,6 +258,7 @@ public class PlayerActivity extends Activity {
                         }
                         break;
                     case MediaPlayer.Event.EndReached:
+                        if (currentPlayingUri != null) ResumeStore.clear(PlayerActivity.this, currentPlayingUri.toString());
                         h.post(new Runnable() {
                             @Override public void run() {
                                 if (destroyed) return;
@@ -386,11 +405,14 @@ public class PlayerActivity extends Activity {
         M3uPlaylistParser.ChannelItem item = playlist.get(index);
         String label = "(" + (index + 1) + "/" + playlist.size() + ") " + item.title;
         Uri targetUri = item.url.startsWith("/") ? Uri.fromFile(new File(item.url)) : Uri.parse(item.url);
+        currentUa = item.userAgent;
+        currentRef = item.referrer;
         playSingleUri(targetUri, label);
         showOverlay();
     }
 
     private void playSingleUri(Uri uri, String customTitle) {
+        saveResume();                       // remember where the previous file stopped
         triedSoftwareFallback = false;
         currentPlayingUri = uri;
         currentPlayingTitle = customTitle;
@@ -413,6 +435,15 @@ public class PlayerActivity extends Activity {
         updateStatus();
         player.stop();
         Media m = new Media(libVLC, uri);
+        if (currentUa != null) m.addOption(":http-user-agent=" + currentUa);
+        if (currentRef != null) m.addOption(":http-referrer=" + currentRef);
+        if (pendingSeekMs == 0 && Prefs.resumePlay(this)) {
+            long target = ResumeLogic.resumeTarget(ResumeStore.get(this, uri.toString()), 0);
+            if (target > 0) {
+                pendingSeekMs = target;
+                Toast.makeText(this, getString(R.string.resuming, fmt(target)), Toast.LENGTH_SHORT).show();
+            }
+        }
         m.setHWDecoderEnabled(useHwDecoder, false);
         player.setMedia(m);
         m.release();
@@ -620,19 +651,53 @@ public class PlayerActivity extends Activity {
             Toast.makeText(this, R.string.empty_playlist, Toast.LENGTH_SHORT).show();
             return;
         }
-        String[] names = new String[playlist.size()];
-        for (int i = 0; i < playlist.size(); i++) {
-            names[i] = (i + 1) + ". " + playlist.get(i).title;
-        }
-        new AlertDialog.Builder(this)
+        final EditText filter = new EditText(this);
+        filter.setSingleLine(true);
+        filter.setHint(R.string.channel_filter);
+        final ListView lv = new ListView(this);
+        final List<Integer> shown = new ArrayList<Integer>();              // positions in the full playlist
+        final List<String> labels = new ArrayList<String>();
+        final ArrayAdapter<String> adapter = new ArrayAdapter<String>(this, android.R.layout.simple_list_item_1, labels);
+        lv.setAdapter(adapter);
+
+        final Runnable refill = new Runnable() {
+            @Override public void run() {
+                String q = filter.getText().toString().trim().toLowerCase(Locale.US);
+                shown.clear();
+                labels.clear();
+                for (int i = 0; i < playlist.size(); i++) {
+                    M3uPlaylistParser.ChannelItem it = playlist.get(i);
+                    String g = it.group == null ? "" : it.group;
+                    if (q.length() > 0 && !it.title.toLowerCase(Locale.US).contains(q) && !g.toLowerCase(Locale.US).contains(q)) continue;
+                    shown.add(i);
+                    labels.add((i + 1) + ". " + it.title + (g.length() > 0 ? "   [" + g + "]" : ""));
+                }
+                adapter.notifyDataSetChanged();
+            }
+        };
+        refill.run();
+        filter.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence c, int a1, int b1, int c1) { }
+            @Override public void onTextChanged(CharSequence c, int a1, int b1, int c1) { refill.run(); }
+            @Override public void afterTextChanged(Editable e) { }
+        });
+
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.addView(filter);
+        int h320 = (int) (320 * getResources().getDisplayMetrics().density);
+        box.addView(lv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, h320));
+
+        final AlertDialog[] dlg = new AlertDialog[1];
+        lv.setOnItemClickListener(new AdapterView.OnItemClickListener() {
+            @Override public void onItemClick(AdapterView<?> p, View v, int pos, long id) {
+                if (dlg[0] != null) dlg[0].dismiss();
+                playChannel(shown.get(pos));
+            }
+        });
+        dlg[0] = new AlertDialog.Builder(this)
                 .setTitle(R.string.channels)
-                .setSingleChoiceItems(names, currentChannelIndex, new DialogInterface.OnClickListener() {
-                    @Override
-                    public void onClick(DialogInterface dialog, int which) {
-                        dialog.dismiss();
-                        playChannel(which);
-                    }
-                })
+                .setView(box)
                 .setNegativeButton(R.string.cancel, null)
                 .show();
     }
@@ -808,6 +873,7 @@ public class PlayerActivity extends Activity {
     @Override
     protected void onStop() {
         super.onStop();
+        saveResume();
         resumeOnStart = player != null && player.isPlaying();
         if (player != null) player.pause();
     }

@@ -11,6 +11,7 @@ import android.os.AsyncTask;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.AdapterView;
@@ -404,12 +405,26 @@ public class MainActivity extends Activity {
                         String u = input.getText().toString().trim();
                         if (!u.isEmpty()) {
                             if (!u.contains("://")) u = "http://" + u;
-                            startActivity(new Intent(MainActivity.this, PlayerActivity.class).putExtra("uri", u));
+                            if (LinkKind.classify(u) == LinkKind.IMAGE) {
+                                startActivity(new Intent(MainActivity.this, ImageActivity.class).putExtra("url", u));
+                            } else {
+                                startActivity(new Intent(MainActivity.this, PlayerActivity.class).putExtra("uri", u));
+                            }
                         }
                     }
                 })
                 .setNegativeButton(R.string.cancel, null)
                 .show();
+    }
+
+    /** MENU on the remote opens the settings (as in Kodi and RetroArch). */
+    @Override
+    public boolean onKeyUp(int code, KeyEvent ev) {
+        if (code == KeyEvent.KEYCODE_MENU) {
+            startActivity(new Intent(this, SettingsActivity.class));
+            return true;
+        }
+        return super.onKeyUp(code, ev);
     }
 
     @Override

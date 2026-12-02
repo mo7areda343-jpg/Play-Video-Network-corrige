@@ -51,6 +51,8 @@ public class SettingsActivity extends Activity {
             new Opt(SettingsModel.HIDE, R.string.st_hide_title, R.string.st_hide_hint, SettingsModel.HIDE_VALUES, SettingsModel.HIDE_DEF, false),
             new Opt(SettingsModel.SEEK, R.string.st_seek_title, R.string.st_seek_hint, SettingsModel.SEEK_VALUES, SettingsModel.SEEK_DEF, false),
             new Opt(SettingsModel.NEXT, R.string.st_next_title, R.string.st_next_hint, SettingsModel.BOOL_VALUES, SettingsModel.NEXT_DEF, true),
+            new Opt(SettingsModel.RESUME, R.string.st_resume_title, R.string.st_resume_hint, SettingsModel.BOOL_VALUES, SettingsModel.RESUME_DEF, true),
+            new Opt(SettingsModel.SLIDE, R.string.st_slide_title, R.string.st_slide_hint, SettingsModel.SLIDE_VALUES, SettingsModel.SLIDE_DEF, false),
             new Opt(SettingsModel.HW, R.string.st_hw_title, R.string.st_hw_hint, SettingsModel.BOOL_VALUES, SettingsModel.HW_DEF, true),
             new Opt(SettingsModel.LENIENT, R.string.st_tls_title, R.string.st_tls_hint, SettingsModel.BOOL_VALUES, SettingsModel.LENIENT_DEF, true),
             new Opt(SettingsModel.VOUT, R.string.st_vout_title, R.string.st_vout_hint, SettingsModel.MODE3, 0L, new String[]{"", "Android display", "OpenGL ES2"}),

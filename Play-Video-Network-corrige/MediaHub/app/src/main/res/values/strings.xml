@@ -72,4 +72,11 @@
     <string name="st_aout_title">مخرج الصوت</string>
     <string name="st_aout_hint">إن لم يُسمع صوت، جرّب خياراً آخر. يُطبَّق عند فتح المشغّل</string>
     <string name="hw_switched">لم تظهر الصورة مع فك الترميز بالعتاد، فتم التبديل تلقائياً إلى البرمجيات. يمكنك تغيير ذلك من الإعدادات</string>
+    <string name="st_resume_title">استئناف المشاهدة</string>
+    <string name="st_resume_hint">يتذكر آخر موضع لكل فيديو ويكمل منه (قبله بثلاث ثوانٍ)</string>
+    <string name="st_slide_title">مدة كل صورة في عرض الشرائح</string>
+    <string name="st_slide_hint">اضغط OK في عارض الصور لبدء العرض أو إيقافه</string>
+    <string name="channel_filter">ابحث بالاسم أو المجموعة</string>
+    <string name="resuming">استئناف من %1$s</string>
+    <string name="image_failed">تعذّر عرض الصورة: %1$s</string>
 </resources>

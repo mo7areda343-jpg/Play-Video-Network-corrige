@@ -5,7 +5,7 @@ set -e
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SRC="$ROOT/MediaHub/app/src/main/java/com/example/mediahub"
 W="$(mktemp -d)"; mkdir -p "$W/com/example/mediahub" "$W/android/content/res" "$W/out"
-cp "$SRC"/{M3uPlaylistParser,TrustBundle,SettingsModel,UpdateChecker,Net,MountParser}.java "$W/com/example/mediahub/"
+cp "$SRC"/{M3uPlaylistParser,TrustBundle,SettingsModel,UpdateChecker,Net,MountParser,ResumeLogic,ImageMath,LinkKind}.java "$W/com/example/mediahub/"
 mkdir -p "$W/android/app" "$W/android/os"
 cp "$ROOT"/tools/*Test.java "$W/com/example/mediahub/"
 # minimal stand-ins for the two Android classes that Net.java mentions
@@ -60,7 +60,7 @@ keytool -importcert -alias ca -file ca.pem -keystore srv.p12 -noprompt $P 2>/dev
 keytool -importcert -alias srv -file srv.crt -keystore srv.p12 $P 2>/dev/null
 cp "$ROOT/MediaHub/app/src/main/assets/cacerts.pem" real.pem
 javac -nowarn -d out $(find . -name '*.java') 2>&1 | grep -v '^Note' || true
-for t in M3uParserTest SettingsModelTest TlsLenientTest TrustBundleTest UpdateCheckerTest CrashLogTest MountParserTest PlaybackFlowTest; do
+for t in M3uParserTest SettingsModelTest TlsLenientTest TrustBundleTest UpdateCheckerTest CrashLogTest MountParserTest PlaybackFlowTest ReferenceLessonsTest; do
   echo "=== $t"; java -cp out com.example.mediahub.$t 2>&1 | grep -v JAVA_TOOL | grep -E "FAIL|PASSED|FAILED" || true
 done
 rm -rf "$W"
