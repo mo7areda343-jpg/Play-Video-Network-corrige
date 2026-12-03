@@ -7,15 +7,14 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write      # needed to attach the APK to a Release
+  contents: write
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04          # ← pin, not ubuntu-latest
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
       - name: Find project folder
         id: proj
@@ -36,22 +35,28 @@ jobs:
           fi
           echo "name=$name" >> "$GITHUB_OUTPUT"
           echo "code=$GITHUB_RUN_NUMBER" >> "$GITHUB_OUTPUT"
-          echo "Version: $name (code $GITHUB_RUN_NUMBER)"
 
-      - name: Set up JDK 17
+      - name: Set up JDK 11           # ← AGP 7.4.2's supported JDK
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '11'
 
       - name: Set up Gradle 7.5
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '7.5'
 
+      - name: Ensure gradlew executable
+        run: chmod +x ${{ steps.proj.outputs.dir }}/gradlew
+
       - name: Build APK
         working-directory: ${{ steps.proj.outputs.dir }}
-        run: gradle assembleDebug --stacktrace -PappVersionName=${{ steps.ver.outputs.name }} -PappVersionCode=${{ steps.ver.outputs.code }} -PappRepo=${{ github.repository }}
+        run: |
+          ./gradlew assembleDebug --no-daemon --stacktrace --info \
+            -PappVersionName=${{ steps.ver.outputs.name }} \
+            -PappVersionCode=${{ steps.ver.outputs.code }} \
+            -PappRepo=${{ github.repository }}
 
       - name: Name the APK
         id: apk
@@ -76,5 +81,6 @@ jobs:
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" "${{ steps.apk.outputs.file }}" --clobber
           else
-            gh release create "$GITHUB_REF_NAME" "${{ steps.apk.outputs.file }}" --title "MediaHub $GITHUB_REF_NAME" --generate-notes
+            gh release create "$GITHUB_REF_NAME" "${{ steps.apk.outputs.file }}" \
+              --title "MediaHub $GITHUB_REF_NAME" --generate-notes
           fi
