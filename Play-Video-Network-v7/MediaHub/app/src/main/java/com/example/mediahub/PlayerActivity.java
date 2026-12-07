@@ -624,17 +624,11 @@ public class PlayerActivity extends Activity {
         if (len > 0) {
             long target = Math.min(len - 1000, player.getTime() + step);
             player.setTime(Math.max(0, target));
-            String stepLabel = (step == 30000L) ? "+30s" : (step == 60000L ? "+1m" : "+5m");
-            Toast.makeText(this, getString(R.string.next_time) + " (" + stepLabel + ")", Toast.LENGTH_SHORT).show();
-        } else if (playlist.size() > 1) {
-            int nextIdx = (currentChannelIndex + 1) % playlist.size();
-            playChannel(nextIdx);
-        }
-        showOverlay();
-    }
-
-    /** Clock button: three two-digit boxes (hours, minutes, seconds); the target must not exceed the video length. */
-    private void showJumpToTimeDialog() {
+            String stepLabel = (step == 30000L) ? "+30s" : (step == 60000L ? "+1m" : "+5m");sb.append("Title: ").append(titleView != null ? titleView.getText() : "").append("\n");
+sb.append("Time: ").append(fmt(t)).append(" / ").append(len > 0 ? fmt(len) : "LIVE").append("\n");
+sb.append("Speed: ").append(speedLabel(speeds[speedIndex])).append("\n");
+sb.append("Decoder: ").append(usingHw ? "Hardware (HW)" : "Software (SW)").append("\n");
+sb.append("List items: ").append(playlist.size()).append("\n");
         if (player == null) return;
         final long len = player.getLength();
         if (len <= 0) {
