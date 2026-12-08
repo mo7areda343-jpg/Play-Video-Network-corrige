@@ -624,16 +624,11 @@ public class PlayerActivity extends Activity {
         long len = player.getLength();
         long t = player.getTime();
         StringBuilder sb = new StringBuilder();
-        sb.append("Title: ").append(titleView != null ? titleView.getText() : "").append("
-");
-        sb.append("Time: ").append(fmt(t)).append(" / ").append(len > 0 ? fmt(len) : "LIVE").append("
-");
-        sb.append("Speed: ").append(speedLabel(speeds[speedIndex])).append("
-");
-        sb.append("Decoder: ").append(usingHw ? "Hardware (HW)" : "Software (SW)").append("
-");
-        sb.append("List items: ").append(playlist.size()).append("
-");
+        sb.append("Title: ").append(titleView != null ? titleView.getText() : "").append("\n");
+        sb.append("Time: ").append(fmt(t)).append(" / ").append(len > 0 ? fmt(len) : "LIVE").append("\n");
+        sb.append("Speed: ").append(speedLabel(speeds[speedIndex])).append("\n");
+        sb.append("Decoder: ").append(usingHw ? "Hardware (HW)" : "Software (SW)").append("\n");
+        sb.append("List items: ").append(playlist.size()).append("\n");
         if (currentPlayingUri != null) {
             sb.append("URI: ").append(currentPlayingUri.toString());
         }
